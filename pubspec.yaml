@@ -1,0 +1,41 @@
+name: accessibus
+description: Aplicativo de transporte público acessível para pessoas com deficiência visual.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Estado
+  provider: ^6.1.2
+
+  # Voz
+  speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.0
+
+  # Tipografia
+  google_fonts: ^6.2.1
+
+  # Persistência local
+  shared_preferences: ^2.3.3
+
+  # Ícones
+  cupertino_icons: ^1.0.8
+  geolocator: ^14.1.2
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  google_generative_ai: ^0.4.7
+  permission_handler: ^13.0.2
+  http: ^1.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
