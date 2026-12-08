@@ -12,4 +12,4 @@ Inclusa Vision is a public transport accessibility prototype for people with vis
 Prioritize screen-reader navigation, meaningful semantic labels, contrast, text scaling and keyboard access. Document manual tests with TalkBack or VoiceOver when applicable. Never include real passenger data, location histories or API keys in examples. Do not claim live transit accuracy without verified data.
 
 ## Em português
-Abra uma issue antes de mudanças maiores, crie uma branch, execute os testes acima e descreva a alteração no pull request. Priorize leitores de tela, contraste, ampliação de texto e navegação por teclado. Use apenas dados fictícios em testes. A licença ainda precisa ser confirmada pelos titulares dos direitos antes de autorizar reutilização ampla do código.
+Abra uma issue antes de mudanças maiores, crie uma branch, execute os testes acima e descreva a alteração no pull request. Priorize leitores de tela, contraste, ampliação de texto e navegação por teclado. Use apenas dados fictícios em testes. O código original é disponibilizado sob a licença MIT. Respeite as licenças de terceiros.
