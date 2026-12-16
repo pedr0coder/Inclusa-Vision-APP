@@ -4,6 +4,18 @@ Acessibilidade no transporte público para pessoas com deficiência visual: apli
 
 ![Tela do aplicativo Inclusa Vision](site-inclusa-vision/public/app.png)
 
+## Telas
+
+![Página inicial do site](docs/screenshots/inicio.png)
+
+![Seção da solução](docs/screenshots/solucao.png)
+
+![Funcionalidades](docs/screenshots/funcionalidades.png)
+
+![Tela do aplicativo no site](docs/screenshots/app.png)
+
+![Como funciona](docs/screenshots/como-funciona.png)
+
 ## O problema
 
 Quem não enxerga depende de outras pessoas para saber qual ônibus está chegando, onde descer e qual linha pegar. Informação visual em ponto e painel não resolve. O Inclusa Vision coloca essa informação em voz e em telas pensadas para leitor de tela.

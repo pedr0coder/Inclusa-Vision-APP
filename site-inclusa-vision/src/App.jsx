@@ -619,7 +619,7 @@ function AppSection() {
               <p className="text-white/55 text-lg leading-relaxed mb-10">
                 O InclusaV foi desenvolvido seguindo as diretrizes WCAG 2.1 AA e testado
                 com usuários reais. Alto contraste, áreas de toque ampliadas e navegação
-                por gestos são padrão — não acessórios.
+                por gestos são padrão, não acessórios.
               </p>
             </motion.div>
 
@@ -698,7 +698,7 @@ function AppSection() {
                     overflow-hidden
                   "
                 >
-                  {/* Imagem da interface — respira em relação ao bezel */}
+                  {/* Imagem da interface, respira em relação ao bezel */}
                   <div className="absolute inset-[6px] rounded-[38px] overflow-hidden">
                   <img
                   src="/app.png"
