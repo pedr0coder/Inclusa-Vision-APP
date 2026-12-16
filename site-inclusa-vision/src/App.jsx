@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import DemoMapa from "./DemoMapa.jsx";
 import { motion, useInView, useScroll, useTransform, useSpring } from "framer-motion";
 import {
   Radio,
@@ -883,6 +884,7 @@ export default function App() {
       <Features />
       <HowItWorks />
       <AppSection />
+      <DemoMapa />
       <Team />
       <Contact />
     </div>

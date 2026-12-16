@@ -77,3 +77,8 @@ npm run build
 - Site: https://inclusavision.com.br
 - API: https://github.com/pedr0coder/inclusa-vision-api
 - Autor: Pedro Cortez Missão, https://github.com/pedr0coder
+## Demonstração com mapa e voz
+
+O site tem uma seção demonstrável, sem login, com localização fingida em Sorocaba: mapa gratuito Leaflet e OpenStreetMap, busca de rota, passo a passo, assistente de voz em português e simulação de viagem com notificações a cada parada. As rotas são fictícias, feitas para mostrar a ideia, não são dados reais de transporte.
+
+![Demonstração com mapa e rota](docs/screenshots/demo-mapa.png)
