@@ -583,76 +583,105 @@ export default function DemoMapa() {
     setAviso("Ouvindo. Diga para onde você quer ir, por exemplo: rodoviária de São Paulo, Campinas ou Joinville.");
   }
 
+  const favoritos = ["Rodoviária de São Paulo", "Campinas", "Joinville", "UNISO Cidade Universitária", "Shopping Iguatemi Esplanada"];
+
   return (
     <section id="demo" className="demo-secao" aria-label="Demonstração do mapa e das rotas">
-      <div className="secao">
-        <h2>Experimente a ideia</h2>
-        <p className="secao-sub">
-          Lugares e trajeto reais do OpenStreetMap, sem login. Digite ou fale a origem e o destino, escolha uma
-          sugestão ou toque em simular que a demonstração entende a cidade e leva você à rodoviária principal dela.
-          Linha e horário do ônibus são estimativa da demonstração, não dado real de transporte.
-        </p>
-        <form className="demo-form" onSubmit={(e) => { e.preventDefault(); buscar(false); }}>
-          <div className="demo-campos">
-            <CampoLugar
-              rotulo="De onde você sai"
-              valor={origemTexto}
-              bias={null}
-              placeholder="Ex.: seu bairro e sua cidade"
-              aoMudar={(t) => { setOrigemTexto(t); setOrigem(null); }}
-              aoEscolher={(lugar) => { setOrigem(lugar); setOrigemTexto(rotuloLugar(lugar)); }}
-            >
-              <button type="button" className="demo-local" onClick={usarLocalizacao} disabled={localizando} aria-busy={localizando} aria-label="Usar minha localização como origem" title={localizando ? "Buscando sua localização" : "Usar minha localização"}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                  <circle cx="12" cy="12" r="8" />
-                </svg>
-              </button>
-            </CampoLugar>
-            <CampoLugar
-              rotulo="Para onde você quer ir"
-              valor={destinoTexto}
-              bias={origem?.coords || null}
-              placeholder="Ex.: rodoviária de São Paulo"
-              aoMudar={(t) => { setDestinoTexto(t); setDestino(null); }}
-              aoEscolher={(lugar) => { setDestino(lugar); setDestinoTexto(rotuloLugar(lugar)); }}
-            />
+      <div className="secao demo-layout">
+        <div className="demo-copy">
+          <h2>Experimente a ideia</h2>
+          <p className="secao-sub">
+            Lugares e trajeto reais do OpenStreetMap, sem login. Digite ou fale a origem e o destino, escolha uma
+            sugestão ou toque em simular que a demonstração entende a cidade e leva você à rodoviária principal dela.
+            Linha e horário do ônibus são estimativa da demonstração, não dado real de transporte.
+          </p>
+          <ul className="demo-copy-lista">
+            <li><strong>Favoritos de um toque.</strong> Lugares frequentes ficam na tela inicial, como no aplicativo.</li>
+            <li><strong>Mapa com a viagem em etapas.</strong> Caminhada pontilhada, embarque e descida, um passo de cada vez.</li>
+            <li><strong>Voz que espera você ouvir.</strong> Cada aviso termina antes do próximo começar.</li>
+          </ul>
+        </div>
+        <div className="demo-phone">
+          <div className="demo-phone-botoes" aria-hidden="true"><span /><span /><span /></div>
+          <div className="demo-phone-screen">
+            <div className="demo-statusbar" aria-hidden="true">
+              <span>9:41</span>
+              <span className="demo-dynamic-island" />
+              <span className="demo-status-icons"><i /><i /><i /></span>
+            </div>
+            <div className="demo-appbar">
+              <img src="/logo-inclusav.png" alt="" width={34} height={34} />
+              <div>
+                <strong>Inclusa Vision</strong>
+                <span>Para onde você vai hoje?</span>
+              </div>
+            </div>
+            <form className="demo-form" onSubmit={(e) => { e.preventDefault(); buscar(false); }}>
+              <div className="demo-campos">
+                <CampoLugar
+                  rotulo="De onde você sai"
+                  valor={origemTexto}
+                  bias={null}
+                  placeholder="Ex.: seu bairro e sua cidade"
+                  aoMudar={(t) => { setOrigemTexto(t); setOrigem(null); }}
+                  aoEscolher={(lugar) => { setOrigem(lugar); setOrigemTexto(rotuloLugar(lugar)); }}
+                >
+                  <button type="button" className="demo-local" onClick={usarLocalizacao} disabled={localizando} aria-busy={localizando} aria-label="Usar minha localização como origem" title={localizando ? "Buscando sua localização" : "Usar minha localização"}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="3" />
+                      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                      <circle cx="12" cy="12" r="8" />
+                    </svg>
+                  </button>
+                </CampoLugar>
+                <CampoLugar
+                  rotulo="Para onde você quer ir"
+                  valor={destinoTexto}
+                  bias={origem?.coords || null}
+                  placeholder="Ex.: rodoviária de São Paulo"
+                  aoMudar={(t) => { setDestinoTexto(t); setDestino(null); }}
+                  aoEscolher={(lugar) => { setDestino(lugar); setDestinoTexto(rotuloLugar(lugar)); }}
+                />
+              </div>
+              <p className="demo-favoritos-titulo" id="demo-favoritos-titulo">Favoritos</p>
+              <div className="demo-sugestoes" role="group" aria-labelledby="demo-favoritos-titulo">
+                {favoritos.map((nome) => (
+                  <button key={nome} type="button" onClick={() => { setDestino(null); setDestinoTexto(nome); }}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" /></svg>
+                    {nome}
+                  </button>
+                ))}
+              </div>
+              <div className="demo-botoes">
+                <button type="submit" className="demo-buscar" disabled={carregando || localizando} aria-label="Buscar rota">
+                  {carregando ? "Buscando..." : "Buscar rota"}
+                </button>
+                <button type="button" onClick={ouvir} aria-label="Falar o destino por voz">Falar destino</button>
+                <button type="button" onClick={() => (rota && destino ? simular() : buscar(true))} disabled={carregando || localizando} aria-label="Simular a viagem com notificações e voz">
+                  Simular viagem
+                </button>
+              </div>
+            </form>
+            <div id="mapa-demo" role="img" aria-label="Mapa com o trajeto da rota desenhado" />
+            {aviso && <p aria-live="polite" className="demo-aviso">{aviso}</p>}
+            {rota && (
+              <>
+                <p className="demo-linha">
+                  {rota.origemLugar.nome} até {rota.destinoLugar.nome} · cerca de {rota.principal.km.toFixed(rota.principal.km < 10 ? 1 : 0).replace(".", ",")} km · estimativa de {rota.principal.minutos} min{rota.estimado ? " · trajeto estimado" : ""}
+                </p>
+                <ol className="demo-passos" aria-label="Passo a passo da rota">
+                  {rota.paradas.map((parada, i) => (
+                    <li key={parada.nome + i} className={i === passo ? "atual" : ""}>
+                      {i + 1}. {parada.nome}, {parada.detalhe}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            <p className="demo-fonte">Lugares e rotas: © OpenStreetMap contributors, busca Photon e rota OSRM. Uso leve da demonstração.</p>
+            <div className="demo-home-indicator" aria-hidden="true" />
           </div>
-          <div className="demo-sugestoes" aria-label="Destinos rápidos">
-            {["Rodoviária de São Paulo", "Campinas", "Joinville", "UNISO Cidade Universitária", "Shopping Iguatemi Esplanada"].map((nome) => (
-              <button key={nome} type="button" onClick={() => { setDestino(null); setDestinoTexto(nome); }}>
-                {nome}
-              </button>
-            ))}
-          </div>
-          <div className="demo-botoes">
-            <button type="submit" className="demo-buscar" disabled={carregando || localizando} aria-label="Buscar rota">
-              {carregando ? "Buscando..." : "Buscar rota"}
-            </button>
-            <button type="button" onClick={ouvir} aria-label="Falar o destino por voz">Falar destino</button>
-            <button type="button" onClick={() => (rota && destino ? simular() : buscar(true))} disabled={carregando || localizando} aria-label="Simular a viagem com notificações e voz">
-              Simular viagem
-            </button>
-          </div>
-        </form>
-        <div id="mapa-demo" role="img" aria-label="Mapa com o trajeto da rota desenhado" />
-        {aviso && <p aria-live="polite" className="demo-aviso">{aviso}</p>}
-        {rota && (
-          <>
-            <p className="demo-linha">
-              {rota.origemLugar.nome} até {rota.destinoLugar.nome} · cerca de {rota.principal.km.toFixed(rota.principal.km < 10 ? 1 : 0).replace(".", ",")} km · estimativa de {rota.principal.minutos} min{rota.estimado ? " · trajeto estimado" : ""}
-            </p>
-            <ol className="demo-passos" aria-label="Passo a passo da rota">
-              {rota.paradas.map((parada, i) => (
-                <li key={parada.nome + i} className={i === passo ? "atual" : ""}>
-                  {i + 1}. {parada.nome}, {parada.detalhe}
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
-        <p className="demo-fonte">Lugares e rotas: © OpenStreetMap contributors, busca Photon e rota OSRM. Uso leve da demonstração.</p>
+        </div>
       </div>
     </section>
   );
