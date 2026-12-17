@@ -60,9 +60,10 @@ function interpretar(texto) {
 
 function rotuloLugar(p) {
   const partes = [p.nome];
+  const jaTem = (valor) => partes.some((parte) => normalizar(parte) === normalizar(valor || ""));
   if (p.rua && normalizar(p.rua) !== normalizar(p.nome)) partes.push(p.rua);
-  if (p.bairro) partes.push(p.bairro);
-  if (p.cidade) partes.push(p.cidade);
+  if (p.bairro && !jaTem(p.bairro)) partes.push(p.bairro);
+  if (p.cidade && !jaTem(p.cidade)) partes.push(p.cidade);
   if (p.estado && normalizar(p.estado) !== normalizar(p.cidade || "")) partes.push(p.estado);
   return partes.filter(Boolean).join(", ");
 }
@@ -153,6 +154,24 @@ function distanciaKm(a, b) {
   const dLon = rad(b[1] - a[1]);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+async function rodoviariaPerto(origemLugar) {
+  const candidatas = Object.values(RODOVIARIAS).flat()
+    .map((r) => ({ ...r, km: distanciaKm(origemLugar.coords, r.coords) }))
+    .filter((r) => r.km > 0.3 && r.km < 15);
+  {
+    try {
+      const achadas = await buscarPhoton(origemLugar.cidade ? `rodoviaria ${origemLugar.cidade}` : "rodoviaria", origemLugar.coords);
+      for (const lugar of achadas) {
+        const km = distanciaKm(origemLugar.coords, lugar.coords);
+        const ehTerminal = ["bus_station", "bus_stop"].includes(lugar.tipo) || /rodoviari|terminal/i.test(lugar.nome);
+        if (ehTerminal && km > 0.3 && km < 15) candidatas.push({ ...lugar, km });
+      }
+    } catch { /* usa a lista conhecida */ }
+  }
+  candidatas.sort((a, b) => a.km - b.km);
+  return candidatas[0] || null;
 }
 
 async function rotaOSRM(perfil, de, para) {
@@ -286,6 +305,7 @@ export default function DemoMapa() {
   const [passo, setPasso] = useState(-1);
   const [aviso, setAviso] = useState("");
   const [carregando, setCarregando] = useState(false);
+  const [localizando, setLocalizando] = useState(false);
   const mapaRef = useRef(null);
   const camadaRef = useRef(null);
   const simulacaoRef = useRef(0);
@@ -332,11 +352,7 @@ export default function DemoMapa() {
     const kmDireto = distanciaKm(origemLugar.coords, destinoLugar.coords);
     let embarque = null;
     if (origemLugar.localizacao || kmDireto > 25) {
-      const candidatas = Object.values(RODOVIARIAS).flat()
-        .map((r) => ({ ...r, km: distanciaKm(origemLugar.coords, r.coords) }))
-        .filter((r) => r.km > 0.3 && r.km < 12)
-        .sort((a, b) => a.km - b.km);
-      embarque = candidatas[0] || null;
+      embarque = await rodoviariaPerto(origemLugar);
     }
     let caminhada = null;
     if (embarque) {
@@ -370,12 +386,12 @@ export default function DemoMapa() {
     setCarregando(true);
     setPasso(-1);
     try {
-      const origemLugar = origem && normalizar(origemTexto).startsWith(normalizar(origem.nome).slice(0, 12))
+      const origemLugar = origem && (origem.localizacao || normalizar(origemTexto) === normalizar(rotuloLugar(origem)))
         ? origem
-        : await resolverTexto(origemTexto, SOROCABA);
-      const destinoLugar = destino && normalizar(destinoTexto).startsWith(normalizar(destino.nome).slice(0, 12))
+        : await resolverTexto(origemTexto, null);
+      const destinoLugar = destino && normalizar(destinoTexto) === normalizar(rotuloLugar(destino))
         ? destino
-        : await resolverTexto(destinoTexto, origemLugar?.coords || SOROCABA);
+        : await resolverTexto(destinoTexto, origemLugar?.coords || null);
       if (!origemLugar) {
         setAviso(`Não encontrei a origem "${origemTexto}". Toque em uma sugestão da lista ou use sua localização.`);
         return null;
@@ -442,34 +458,108 @@ export default function DemoMapa() {
 
   function usarLocalizacao() {
     if (!("geolocation" in navigator)) {
-      setAviso("Seu navegador não oferece localização aqui. Digite a origem e escolha uma sugestão.");
+      setAviso("Seu navegador não oferece localização aqui. Digite a origem, com bairro e cidade, e escolha uma sugestão.");
       return;
     }
-    setAviso("Pedindo sua localização ao navegador...");
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const coords = [pos.coords.latitude, pos.coords.longitude];
-        let nome = "Sua localização";
-        try {
-          const resp = await fetch(`https://photon.komoot.io/reverse?lat=${coords[0]}&lon=${coords[1]}`);
-          const dados = await resp.json();
-          const p = dados.features?.[0]?.properties;
-          if (p) nome = [p.street || p.name, p.district, p.city].filter(Boolean).join(", ") || nome;
-        } catch { /* mantém nome genérico */ }
-        const lugar = { nome, coords, localizacao: true };
-        setOrigem(lugar);
-        setOrigemTexto(nome);
-        mapaRef.current?.setView(coords, 15);
-        const texto = `Localização encontrada: ${nome}. Agora diga o destino e toque em simular. Mostro o trecho a pé pontilhado até o embarque e depois a rota.`;
-        setAviso(texto);
-        falar(texto);
+    simulacaoRef.current += 1;
+    pararFala();
+    setLocalizando(true);
+    setRota(null);
+    setPasso(-1);
+    camadaRef.current?.clearLayers();
+    setAviso("Pedindo sua localização ao navegador. Permita o acesso para eu puxar a cidade onde você está agora.");
+
+    let melhor = null;
+    let encerrado = false;
+    let watchId = null;
+    let limite = null;
+
+    const concluir = async (pos) => {
+      if (encerrado) return;
+      encerrado = true;
+      clearTimeout(limite);
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      const coords = [pos.coords.latitude, pos.coords.longitude];
+      const precisao = Math.round(pos.coords.accuracy || 0);
+      let lugar = { nome: "Sua localização", coords, localizacao: true, precisao };
+      try {
+        const resp = await fetch(`https://photon.komoot.io/reverse?lat=${coords[0]}&lon=${coords[1]}&limit=5`);
+        if (!resp.ok) throw new Error("reverse");
+        const dados = await resp.json();
+        const props = (dados.features || []).map((f) => f.properties).find((pr) => pr.city) || dados.features?.[0]?.properties;
+        if (props) {
+          lugar = {
+            nome: props.street || props.district || props.locality || props.city || "Sua localização",
+            rua: props.street,
+            bairro: props.district || props.locality,
+            cidade: props.city,
+            estado: props.state,
+            coords,
+            localizacao: true,
+            precisao,
+          };
+        }
+      } catch { /* coordenadas reais valem mesmo sem nome da rua */ }
+      setOrigem(lugar);
+      setOrigemTexto(rotuloLugar(lugar));
+      setLocalizando(false);
+      if (mapaRef.current && camadaRef.current) {
+        camadaRef.current.clearLayers();
+        if (precisao > 0) {
+          L.circle(coords, { radius: precisao, color: "#7c3aed", weight: 1, fillOpacity: 0.12 }).addTo(camadaRef.current);
+        }
+        const icone = L.divIcon({
+          className: "marcador-demo-wrap",
+          html: '<span class="marcador-demo">1</span>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+        });
+        L.marker(coords, { icon: icone, title: rotuloLugar(lugar) })
+          .bindPopup(`<strong>${rotuloLugar(lugar)}</strong><br>Você está aqui, segundo o navegador.`)
+          .addTo(camadaRef.current)
+          .openPopup();
+        mapaRef.current.setView(coords, precisao > 3000 ? 11 : precisao > 800 ? 13 : 15);
+      }
+      const onde = lugar.cidade ? `${lugar.bairro ? `${lugar.bairro}, ` : ""}${lugar.cidade}${lugar.estado ? `, ${lugar.estado}` : ""}` : "sua posição";
+      const texto = precisao > 800
+        ? `Localização aproximada encontrada: ${onde}, com margem de cerca de ${precisao >= 1000 ? `${(precisao / 1000).toFixed(1).replace(".", ",")} quilômetros` : `${precisao} metros`}. No computador o navegador pode localizar pela rede e errar a cidade. Se não for onde você está, edite a origem com seu bairro e cidade e escolha a sugestão. Se estiver certo, diga o destino e toque em simular.`
+        : `Localização encontrada: ${onde}. Agora diga o destino e toque em simular. Mostro o trecho a pé pontilhado até o embarque mais próximo de você e depois a rota.`;
+      setAviso(texto);
+      falar(texto);
+    };
+
+    const falhar = (erro) => {
+      if (encerrado) return;
+      if (melhor) { concluir(melhor); return; }
+      encerrado = true;
+      clearTimeout(limite);
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      setLocalizando(false);
+      const texto = erro?.code === 1
+        ? "Você não permitiu a localização, sem problema. Digite de onde você sai, com bairro e cidade, e escolha uma sugestão da lista."
+        : erro?.code === 3
+          ? "A localização demorou demais e não respondeu. Tente de novo ou digite seu bairro e cidade na origem."
+          : "Não consegui obter sua localização agora. Tente de novo ou digite seu bairro e cidade na origem.";
+      setAviso(texto);
+      falar(texto);
+    };
+
+    limite = setTimeout(() => {
+      if (melhor) concluir(melhor);
+      else falhar({ code: 3 });
+    }, 12000);
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const primeiro = !melhor;
+        if (!melhor || pos.coords.accuracy < melhor.coords.accuracy) melhor = pos;
+        if (pos.coords.accuracy <= 500) concluir(pos);
+        else if (primeiro) {
+          clearTimeout(limite);
+          limite = setTimeout(() => concluir(melhor), 4000);
+        }
       },
-      () => {
-        const texto = "Você não permitiu a localização, sem problema. Digite de onde você sai e escolha uma sugestão da lista.";
-        setAviso(texto);
-        falar(texto);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
+      falhar,
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   }
 
@@ -507,12 +597,12 @@ export default function DemoMapa() {
             <CampoLugar
               rotulo="De onde você sai"
               valor={origemTexto}
-              bias={SOROCABA}
-              placeholder="Ex.: Sicília, Sorocaba"
+              bias={null}
+              placeholder="Ex.: seu bairro e sua cidade"
               aoMudar={(t) => { setOrigemTexto(t); setOrigem(null); }}
               aoEscolher={(lugar) => { setOrigem(lugar); setOrigemTexto(rotuloLugar(lugar)); }}
             >
-              <button type="button" className="demo-local" onClick={usarLocalizacao} aria-label="Usar minha localização como origem" title="Usar minha localização">
+              <button type="button" className="demo-local" onClick={usarLocalizacao} disabled={localizando} aria-busy={localizando} aria-label="Usar minha localização como origem" title={localizando ? "Buscando sua localização" : "Usar minha localização"}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="3" />
                   <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
@@ -523,7 +613,7 @@ export default function DemoMapa() {
             <CampoLugar
               rotulo="Para onde você quer ir"
               valor={destinoTexto}
-              bias={origem?.coords || SOROCABA}
+              bias={origem?.coords || null}
               placeholder="Ex.: rodoviária de São Paulo"
               aoMudar={(t) => { setDestinoTexto(t); setDestino(null); }}
               aoEscolher={(lugar) => { setDestino(lugar); setDestinoTexto(rotuloLugar(lugar)); }}
@@ -537,11 +627,11 @@ export default function DemoMapa() {
             ))}
           </div>
           <div className="demo-botoes">
-            <button type="submit" className="demo-buscar" disabled={carregando} aria-label="Buscar rota">
+            <button type="submit" className="demo-buscar" disabled={carregando || localizando} aria-label="Buscar rota">
               {carregando ? "Buscando..." : "Buscar rota"}
             </button>
             <button type="button" onClick={ouvir} aria-label="Falar o destino por voz">Falar destino</button>
-            <button type="button" onClick={() => (rota && destino ? simular() : buscar(true))} disabled={carregando} aria-label="Simular a viagem com notificações e voz">
+            <button type="button" onClick={() => (rota && destino ? simular() : buscar(true))} disabled={carregando || localizando} aria-label="Simular a viagem com notificações e voz">
               Simular viagem
             </button>
           </div>
